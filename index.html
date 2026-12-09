@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الحضور - التحقق من الموقع</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; text-align: center; padding: 25px 15px; background: #f4f6f9; color: #333; margin: 0; }
+    .card { background: #fff; max-width: 400px; margin: 20px auto; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .loader { border: 4px solid #e5e7eb; border-top: 4px solid #1a73e8; border-radius: 50%; width: 34px; height: 34px; animation: spin 0.8s linear infinite; margin: 16px auto; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .btn { background: #1a73e8; color: #fff; border: none; padding: 11px 22px; border-radius: 8px; font-size: 15px; cursor: pointer; margin-top: 12px; display: none; }
+    .error { color: #d93025; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3 id="title">جاري تحديد الموقع...</h3>
+    <div class="loader" id="loader"></div>
+    <p id="msg">اضغط "سماح" (Allow) عند طلب إذن الموقع.</p>
+    <button class="btn" id="retryBtn" onclick="getLocation()">إعادة المحاولة</button>
+  </div>
+
+  <script>
+    const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfXfiVsZ9_DcdJKb9QNTuc5_Ikg3VasNYzOUqopaKwTeo5whw/viewform";
+    const ENTRY_ID = "entry.554681139";
+    const ALLOWED_RADIUS_METERS = 100;
+
+    const BRANCHES = [
+      { name: "فرع الهرم",          lat: 29.9986847, lng: 31.1713852 },
+      { name: "فرع مصر الجديدة",   lat: 30.0954208, lng: 31.3316059 },
+      { name: "فرع مدينة نصر",     lat: 30.0536971, lng: 31.3349571 },
+      { name: "فرع التجمع الخامس",  lat: 30.008872,  lng: 31.4368208 },
+      { name: "فرع مدينتي",         lat: 30.0836621, lng: 31.6373701 },
+      { name: "فرع شبرا",          lat: 30.0680041, lng: 31.2447669 },
+      { name: "فرع المهندسين",      lat: 30.0534326, lng: 31.2062542 },
+      { name: "فرع الإسكندرية",     lat: 31.2126647, lng: 29.9413641 }
+    ];
+
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180;
+      const p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp/2) * Math.sin(dp/2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl/2) * Math.sin(dl/2);
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function redirectWithCoords(userLat, userLng) {
+      let nearestBranch = null;
+      let minDistance = Infinity;
+
+      BRANCHES.forEach(b => {
+        const dist = calculateDistance(userLat, userLng, b.lat, b.lng);
+        if (dist < minDistance) {
+          minDistance = dist;
+          nearestBranch = b.name;
+        }
+      });
+
+      const mapsLink = `https://maps.google.com/?q=${userLat},${userLng}`;
+      const statusText = (minDistance <= ALLOWED_RADIUS_METERS)
+        ? `✅ داخل النطاق: ${nearestBranch} (${minDistance}م) | ${mapsLink}`
+        : `🚨 خارج النطاق! أقرب فرع: ${nearestBranch} (يبعد ${minDistance}م) | ${mapsLink}`;
+
+      const finalUrl = `${FORM_BASE_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(statusText)}`;
+      window.location.replace(finalUrl);
+    }
+
+    function getLocation() {
+      document.getElementById("loader").style.display = "block";
+      document.getElementById("retryBtn").style.display = "none";
+      document.getElementById("msg").className = "";
+      document.getElementById("msg").innerText = "جاري التحقق من الموقع...";
+
+      if (!navigator.geolocation) {
+        showError("المتصفح لا يدعم تحديد الموقع.");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          redirectWithCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        function() {
+          navigator.geolocation.getCurrentPosition(
+            function(pos2) {
+              redirectWithCoords(pos2.coords.latitude, pos2.coords.longitude);
+            },
+            function() {
+              showError("يرجى تفعيل الموقع (GPS) والضغط على سماح لإتمام التسجيل.");
+            },
+            { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 4000, maximumAge: 30000 }
+      );
+    }
+
+    function showError(text) {
+      document.getElementById("loader").style.display = "none";
+      document.getElementById("title").innerText = "تعذر تحديد الموقع";
+      document.getElementById("msg").className = "error";
+      document.getElementById("msg").innerText = text;
+      document.getElementById("retryBtn").style.display = "inline-block";
+    }
+
+    window.onload = getLocation;
+  </script>
+</body>
+</html>
