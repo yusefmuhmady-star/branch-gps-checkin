@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>تسجيل الحضور اليومي </title>
+  <title>تسجيل الحضور - التحقق من الموقع</title>
   <style>
     body { font-family: Tahoma, Arial, sans-serif; text-align: center; padding: 25px 15px; background: #f4f6f9; color: #333; margin: 0; }
     .card { background: #fff; max-width: 400px; margin: 20px auto; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
@@ -67,8 +67,7 @@
         return;
       }
 
-      const mapsLink = `https://maps.google.com/?q=${userLat},${userLng}`;
-      const statusText = `✅ داخل النطاق: ${nearestBranch} (${minDistance}م) | ${mapsLink}`;
+      const statusText = `✅ داخل نطاق ${nearestBranch}`;
       const finalUrl = `${FORM_BASE_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(statusText)}`;
       window.location.replace(finalUrl);
     }
