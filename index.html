@@ -17,14 +17,14 @@
   <div class="card">
     <h3 id="title">جاري تحديد الموقع...</h3>
     <div class="loader" id="loader"></div>
-    <p id="msg">اضغط "سماح" (Allow) عند طلب إذن الموقع.</p>
+    <p id="msg">يرجى تفعيل الموقع (GPS) والضغط على "سماح" (Allow) لفتح نموذج التسجيل.</p>
     <button class="btn" id="retryBtn" onclick="getLocation()">إعادة المحاولة</button>
   </div>
 
   <script>
     const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfXfiVsZ9_DcdJKb9QNTuc5_Ikg3VasNYzOUqopaKwTeo5whw/viewform";
     const ENTRY_ID = "entry.554681139";
-    const ALLOWED_RADIUS_METERS = 50; // المسافة المسموحة 50 متر فقط
+    const ALLOWED_RADIUS_METERS = 50;
 
     const BRANCHES = [
       { name: "فرع الهرم",          lat: 29.9986847, lng: 31.1713852 },
@@ -59,7 +59,6 @@
         }
       });
 
-      // منع التسجيل تماماً إذا كان خارج نطاق 50 متر من أقرب فرع
       if (minDistance > ALLOWED_RADIUS_METERS) {
         showError(
           `غير مسموح بالتسجيل من خارج الفرع.<br>` +
@@ -75,13 +74,14 @@
     }
 
     function getLocation() {
+      document.getElementById("title").innerText = "جاري تحديد الموقع...";
       document.getElementById("loader").style.display = "block";
       document.getElementById("retryBtn").style.display = "none";
       document.getElementById("msg").className = "";
-      document.getElementById("msg").innerText = "جاري التحقق من الموقع...";
+      document.getElementById("msg").innerText = "يرجى تفعيل الموقع (GPS) والضغط على سماح لإتمام التسجيل.";
 
       if (!navigator.geolocation) {
-        showError("المتصفح لا يدعم تحديد الموقع.");
+        showError("المتصفح لا يدعم تحديد الموقع. افتح الرابط من متصفح Chrome أو Safari.");
         return;
       }
 
@@ -95,18 +95,21 @@
               redirectWithCoords(pos2.coords.latitude, pos2.coords.longitude);
             },
             function() {
-              showError("يرجى تفعيل الموقع (GPS) والضغط على سماح لإتمام التسجيل.");
+              showError(
+                "تعذر الوصول إلى موقعك (GPS).<br>" +
+                "تأكد من تشغيل الموقع في الهاتف والسماح للمتصفح بالوصول للموقع، ثم اضغط إعادة المحاولة."
+              );
             },
-            { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
+            { enableHighAccuracy: false, timeout: 5000, maximumAge: 0 }
           );
         },
-        { enableHighAccuracy: true, timeout: 4000, maximumAge: 30000 }
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
       );
     }
 
     function showError(htmlText) {
       document.getElementById("loader").style.display = "none";
-      document.getElementById("title").innerText = "تعذر إتمام التسجيل";
+      document.getElementById("title").innerText = "الموقع مطلوب للتسجيل";
       document.getElementById("msg").className = "error";
       document.getElementById("msg").innerHTML = htmlText;
       document.getElementById("retryBtn").style.display = "inline-block";
