@@ -76,10 +76,12 @@
     function handleGeoError(err) {
       if (err && err.code === 1) {
         // PERMISSION_DENIED
-        showError(
-          "تم رفض إذن الموقع من المتصفح.<br>" +
-          "اضغط على علامة القفل 🔒 بجانب الرابط أعلى الشاشة ← الأذونات ← الموقع ← اختر <b>سماح (Allow)</b>، ثم اضغط إعادة المحاولة."
-        );
+     showError(
+  "تم رفض إذن الوصول إلي الموقع<br>" +
+  "اضغط على الثلاث نقاط ← إعدادات الموقع ← فعّل اللوكيشن، ثم اضغط إعادة المحاولة.<br><br>" +
+  "<span dir='ltr' style='display:inline-block;font-weight:normal;'>Location permission denied.<br>" +
+  "Tap the three dots (⋮) → Site settings → Enable Location, then tap Retry.</span>"
+);
       } else if (err && err.code === 2) {
         // POSITION_UNAVAILABLE
         showError(
