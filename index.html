@@ -76,12 +76,10 @@
     function handleGeoError(err) {
       if (err && err.code === 1) {
         // PERMISSION_DENIED
-     showError(
-  "تم رفض إذن الوصول إلي الموقع<br>" +
-  "اضغط على الثلاث نقاط ← إعدادات الموقع ← فعّل اللوكيشن، ثم اضغط إعادة المحاولة.<br><br>" +
-  "<span dir='ltr' style='display:inline-block;font-weight:normal;'>Location permission denied.<br>" +
-  "Tap the three dots (⋮) → Site settings → Enable Location, then tap Retry.</span>"
-);
+        showError(
+          "تم رفض إذن الموقع من المتصفح.<br>" +
+          "اضغط على الثلاث نقاط ← إعدادات الموقع ← فعّل اللوكيشن، ثم اضغط إعادة المحاولة."
+        );
       } else if (err && err.code === 2) {
         // POSITION_UNAVAILABLE
         showError(
@@ -96,7 +94,7 @@
         );
       }
     }
-
+    
     function getLocation() {
       const titleEl = document.getElementById("title");
       const loaderEl = document.getElementById("loader");
