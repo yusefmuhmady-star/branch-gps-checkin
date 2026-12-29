@@ -1,177 +1,152 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html dir="rtl" lang="ar">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>تسجيل الحضور والانصراف</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الحضور اليومي</title>
   <style>
-    body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
-    .card { max-width: 480px; margin: auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.08); }
-    label { display: block; margin-top: 14px; font-weight: bold; font-size: 14px; }
-    input, select, button { width: 100%; padding: 11px; margin-top: 6px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 14px; }
-    input[readonly] { background: #f1f5f9; color: #334155; }
-    button { background: #0f766e; color: #fff; border: none; font-weight: bold; cursor: pointer; margin-top: 18px; }
-    button:disabled { background: #94a3b8; cursor: not-allowed; }
-    .status { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 13px; background: #f8fafc; border: 1px solid #e2e8f0; }
+    body { font-family: Tahoma, Arial, sans-serif; text-align: center; padding: 25px 15px; background: #f4f6f9; color: #333; margin: 0; }
+    .card { background: #fff; max-width: 400px; margin: 20px auto; padding: 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .loader { border: 4px solid #e5e7eb; border-top: 4px solid #1a73e8; border-radius: 50%; width: 34px; height: 34px; animation: spin 0.8s linear infinite; margin: 16px auto; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .btn { background: #1a73e8; color: #fff; border: none; padding: 11px 22px; border-radius: 8px; font-size: 15px; cursor: pointer; margin-top: 12px; display: none; }
+    .btn:active { background: #1557b0; }
+    .error { color: #d93025; font-weight: bold; line-height: 1.6; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>تسجيل الحضور والانصراف</h2>
-
-    <form id="attendanceForm">
-      <label for="empName">اسم الموظف</label>
-      <input id="empName" type="text" required placeholder="اكتب اسم الموظف" />
-
-      <label for="actionType">نوع الإجراء</label>
-      <select id="actionType" required>
-        <option value="حضور">حضور</option>
-        <option value="انصراف">انصراف</option>
-      </select>
-
-      <label for="regStatus">حالة التسجيل</label>
-      <select id="regStatus" required>
-        <option value="عادي">عادي</option>
-        <option value="Fullday">Fullday</option>
-        <option value="إذن تأخير">إذن تأخير</option>
-        <option value="إذن انصراف">إذن انصراف</option>
-      </select>
-
-      <label for="role">الوظيفة</label>
-      <select id="role" required>
-        <option value="استقبال">استقبال</option>
-        <option value="تكنشن">تكنشن</option>
-        <option value="HK">HK</option>
-        <option value="أخرى">أخرى</option>
-      </select>
-
-      <label for="otReason">سبب العمل الإضافي (اختياري)</label>
-      <input id="otReason" type="text" placeholder="إن وجد" />
-
-      <label for="locationField">الموقع الجغرافي (تلقائي)</label>
-      <input id="locationField" type="text" readonly value="جاري التجهيز..." />
-
-      <button id="submitBtn" type="submit">تحقق من الموقع وإرسال</button>
-      <div id="statusBox" class="status">الحد المسموح للفرع: 90 متر.</div>
-    </form>
+    <h3 id="title">جاري تحديد الموقع...</h3>
+    <div class="loader" id="loader"></div>
+    <p id="msg">يرجى تفعيل الموقع (GPS) والضغط على "سماح" (Allow) لفتح نموذج التسجيل.</p>
+    <button type="button" class="btn" id="retryBtn">إعادة المحاولة</button>
   </div>
 
   <script>
-    // عدّل البيانات دي حسب الفورم والفرع بتاعك
-    const FORM_ACTION_URL = "https://docs.google.com/forms/d/e/YOUR_FORM_ID/formResponse";
-    const ENTRY_MAP = {
-      name: "entry.1111111111",
-      action: "entry.2222222222",
-      regStatus: "entry.3333333333",
-      role: "entry.4444444444",
-      otReason: "entry.5555555555",
-      location: "entry.6666666666"
-    };
+    const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfXfiVsZ9_DcdJKb9QNTuc5_Ikg3VasNYzOUqopaKwTeo5whw/viewform";
+    const ENTRY_ID = "entry.554681139";
+    const ALLOWED_RADIUS_METERS = 90;
 
-    const BRANCH_LAT = 30.0444;   // خط عرض الفرع
-    const BRANCH_LNG = 31.2357;   // خط طول الفرع
-    const MAX_METERS = 90;
+    const BRANCHES = [
+      { name: "فرع الهرم",          lat: 29.9986847, lng: 31.1713852 },
+      { name: "فرع مصر الجديدة",   lat: 30.0954208, lng: 31.3316059 },
+      { name: "فرع مدينة نصر",     lat: 30.0536971, lng: 31.3349571 },
+      { name: "فرع التجمع الخامس",  lat: 30.008872,  lng: 31.4368208 },
+      { name: "فرع مدينتي",         lat: 30.0836621, lng: 31.6373701 },
+      { name: "فرع شبرا",          lat: 30.0680041, lng: 31.2447669 },
+      { name: "فرع المهندسين",      lat: 30.0534326, lng: 31.2062542 },
+      { name: "فرع الإسكندرية",     lat: 31.2126647, lng: 29.9413641 }
+    ];
 
-    async function resolveLocationForAttendance(branchLat, branchLng, maxMeters = 90) {
-      const deviceTag = navigator.userAgent.slice(0, 40).replace(/\s+/g, " ");
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180;
+      const p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp/2) * Math.sin(dp/2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl/2) * Math.sin(dl/2);
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
 
-      const requestPosition = () =>
-        new Promise((resolve, reject) => {
-          if (!navigator.geolocation) {
-            reject({ code: "NO_API", message: "GPS_TIMEOUT" });
-            return;
-          }
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 9000,
-            maximumAge: 0
-          });
-        });
+    function redirectWithCoords(userLat, userLng) {
+      let nearestBranch = null;
+      let minDistance = Infinity;
 
-      const distanceMeters = (lat1, lon1, lat2, lon2) => {
-        const R = 6371000;
-        const toRad = (d) => (d * Math.PI) / 180;
-        const dLat = toRad(lat2 - lat1);
-        const dLon = toRad(lon2 - lon1);
-        const a =
-          Math.sin(dLat / 2) ** 2 +
-          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      };
-
-      try {
-        const pos = await requestPosition();
-        const { latitude, longitude, accuracy } = pos.coords;
-        const dist = Math.round(distanceMeters(latitude, longitude, branchLat, branchLng));
-        const state = dist <= maxMeters ? "OK" : "OUT_OF_RANGE";
-        return {
-          ok: true,
-          needsReview: state !== "OK",
-          value: `${state} | ${dist}m | acc:${Math.round(accuracy)}m | ${latitude.toFixed(5)},${longitude.toFixed(5)}`
-        };
-      } catch (err) {
-        if (err && (err.code === 3 || err.code === 2)) {
-          try {
-            const posRetry = await requestPosition();
-            const { latitude, longitude, accuracy } = posRetry.coords;
-            const dist = Math.round(distanceMeters(latitude, longitude, branchLat, branchLng));
-            return {
-              ok: true,
-              needsReview: dist > maxMeters,
-              value: `RETRY_${dist <= maxMeters ? "OK" : "OUT"} | ${dist}m | acc:${Math.round(accuracy)}m`
-            };
-          } catch (retryErr) {
-            err = retryErr;
-          }
+      BRANCHES.forEach(b => {
+        const dist = calculateDistance(userLat, userLng, b.lat, b.lng);
+        if (dist < minDistance) {
+          minDistance = dist;
+          nearestBranch = b.name;
         }
+      });
 
-        return {
-          ok: false,
-          needsReview: true,
-          value: `GPS_TIMEOUT | ${deviceTag}`
-        };
+      if (minDistance > ALLOWED_RADIUS_METERS) {
+        showError(
+          `غير مسموح بالتسجيل من خارج الفرع.<br>` +
+          `أقرب فرع هو <b>${nearestBranch}</b> ويبعد عنك حوالي <b>${minDistance} متر</b> (المسموح حتى ${ALLOWED_RADIUS_METERS} متر فقط).`
+        );
+        return;
+      }
+
+      const statusText = `✅ داخل نطاق ${nearestBranch}`;
+      const finalUrl = `${FORM_BASE_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(statusText)}`;
+      window.location.replace(finalUrl);
+    }
+
+    function handleGeoError(err) {
+      if (err && err.code === 1) {
+        // PERMISSION_DENIED
+        showError(
+          "تم رفض إذن الموقع من المتصفح.<br>" +
+          "اضغط على علامة القفل 🔒 بجانب الرابط أعلى الشاشة ← الأذونات ← الموقع ← اختر <b>سماح (Allow)</b>، ثم اضغط إعادة المحاولة."
+        );
+      } else if (err && err.code === 2) {
+        // POSITION_UNAVAILABLE
+        showError(
+          "تعذر تحديد موقعك.<br>" +
+          "تأكد من تشغيل خدمة الموقع (GPS) من إعدادات الهاتف، ثم اضغط إعادة المحاولة."
+        );
+      } else {
+        // TIMEOUT أو خطأ آخر
+        showError(
+          "انتهى وقت تحديد الموقع (GPS).<br>" +
+          "تأكد من جودة الشبكة وتشغيل الموقع في الهاتف، ثم اضغط إعادة المحاولة."
+        );
       }
     }
 
-    const form = document.getElementById("attendanceForm");
-    const submitBtn = document.getElementById("submitBtn");
-    const locationField = document.getElementById("locationField");
-    const statusBox = document.getElementById("statusBox");
+    function getLocation() {
+      const titleEl = document.getElementById("title");
+      const loaderEl = document.getElementById("loader");
+      const retryBtn = document.getElementById("retryBtn");
+      const msgEl = document.getElementById("msg");
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      submitBtn.disabled = true;
-      statusBox.textContent = "جاري التحقق من الموقع...";
+      titleEl.innerText = "جاري تحديد الموقع...";
+      loaderEl.style.display = "block";
+      retryBtn.style.display = "none";
+      msgEl.className = "";
+      msgEl.innerText = "يرجى تفعيل الموقع (GPS) والضغط على سماح لإتمام التسجيل.";
 
-      const locResult = await resolveLocationForAttendance(BRANCH_LAT, BRANCH_LNG, MAX_METERS);
-      locationField.value = locResult.value;
-
-      const body = new URLSearchParams();
-      body.append(ENTRY_MAP.name, document.getElementById("empName").value.trim());
-      body.append(ENTRY_MAP.action, document.getElementById("actionType").value);
-      body.append(ENTRY_MAP.regStatus, document.getElementById("regStatus").value);
-      body.append(ENTRY_MAP.role, document.getElementById("role").value);
-      body.append(ENTRY_MAP.otReason, document.getElementById("otReason").value.trim());
-      body.append(ENTRY_MAP.location, locResult.value);
-
-      try {
-        await fetch(FORM_ACTION_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-          body: body.toString()
-        });
-
-        statusBox.textContent = locResult.needsReview
-          ? "تم التسجيل مع علامة مراجعة للموقع (" + locResult.value + ")."
-          : "تم التسجيل بنجاح (" + locResult.value + ").";
-        form.reset();
-      } catch (submitErr) {
-        statusBox.textContent = "تعذر إرسال النموذج، حاول مرة أخرى.";
-      } finally {
-        submitBtn.disabled = false;
+      if (!navigator.geolocation) {
+        showError("المتصفح لا يدعم تحديد الموقع. افتح الرابط من متصفح Chrome أو Safari.");
+        return;
       }
-    });
+
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          redirectWithCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        function(err) {
+          // لو المستخدم رافض الإذن (code 1)، مفيش داعي نعيد المحاولة تلقائياً ونضيّع وقته
+          if (err && err.code === 1) {
+            handleGeoError(err);
+            return;
+          }
+          // محاولة ثانية بدقة عادية لو الـ GPS علق جوه المبنى
+          navigator.geolocation.getCurrentPosition(
+            function(pos2) {
+              redirectWithCoords(pos2.coords.latitude, pos2.coords.longitude);
+            },
+            function(err2) {
+              handleGeoError(err2);
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function showError(htmlText) {
+      document.getElementById("loader").style.display = "none";
+      document.getElementById("title").innerText = "الموقع مطلوب للتسجيل";
+      document.getElementById("msg").className = "error";
+      document.getElementById("msg").innerHTML = htmlText;
+      document.getElementById("retryBtn").style.display = "inline-block";
+    }
+
+    document.getElementById("retryBtn").addEventListener("click", getLocation);
+    window.addEventListener("load", getLocation);
   </script>
 </body>
 </html>
