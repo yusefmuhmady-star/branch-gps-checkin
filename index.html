@@ -56,19 +56,21 @@
         const dist = calculateDistance(userLat, userLng, b.lat, b.lng);
         if (dist < minDistance) {
           minDistance = dist;
-          nearestBranch = b.name;
+          nearestBranch = b;
         }
       });
 
-      if (minDistance > ALLOWED_RADIUS_METERS) {
+      const allowedRadius = (nearestBranch && nearestBranch.radius) ? nearestBranch.radius : ALLOWED_RADIUS_METERS;
+
+      if (minDistance > allowedRadius) {
         showError(
           `غير مسموح بالتسجيل من خارج الفرع.<br>` +
-          `أقرب فرع هو <b>${nearestBranch}</b> ويبعد عنك حوالي <b>${minDistance} متر</b> (المسموح حتى ${ALLOWED_RADIUS_METERS} متر فقط).`
+          `أقرب فرع هو <b>${nearestBranch.name}</b> ويبعد عنك حوالي <b>${minDistance} متر</b> (المسموح حتى ${allowedRadius} متر فقط).`
         );
         return;
       }
 
-      const statusText = `✅ داخل نطاق ${nearestBranch}`;
+      const statusText = `✅ داخل نطاق ${nearestBranch.name}`;
       const finalUrl = `${FORM_BASE_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(statusText)}`;
       window.location.replace(finalUrl);
     }
