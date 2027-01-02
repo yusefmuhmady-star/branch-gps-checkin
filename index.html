@@ -26,6 +26,7 @@
     const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfXfiVsZ9_DcdJKb9QNTuc5_Ikg3VasNYzOUqopaKwTeo5whw/viewform";
     const ENTRY_ID = "entry.554681139";
     const ALLOWED_RADIUS_METERS = 90;
+    const GPS_SECRET = "TRI_2027";
 
     const BRANCHES = [
       { name: "فرع الهرم",          lat: 29.9986847, lng: 31.1713852 },
@@ -46,6 +47,23 @@
       const dl = (lon2 - lon1) * Math.PI / 180;
       const a = Math.sin(dp/2) * Math.sin(dp/2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl/2) * Math.sin(dl/2);
       return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function makeSignature(branchName) {
+      const now = new Date();
+      const cairoDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Cairo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(now);
+      const raw = `${branchName}|${cairoDate}|${GPS_SECRET}`;
+      let hash = 0;
+      for (let i = 0; i < raw.length; i++) {
+        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash).toString(36).toUpperCase().slice(0, 5);
     }
 
     function redirectWithCoords(userLat, userLng) {
@@ -70,7 +88,8 @@
         return;
       }
 
-      const statusText = `✅ داخل نطاق ${nearestBranch.name}`;
+      const sig = makeSignature(nearestBranch.name);
+      const statusText = `✅ داخل نطاق ${nearestBranch.name} #${sig}`;
       const finalUrl = `${FORM_BASE_URL}?usp=pp_url&${ENTRY_ID}=${encodeURIComponent(statusText)}`;
       window.location.replace(finalUrl);
     }
@@ -96,7 +115,7 @@
         );
       }
     }
-    
+
     function getLocation() {
       const titleEl = document.getElementById("title");
       const loaderEl = document.getElementById("loader");
